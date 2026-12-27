@@ -29,6 +29,7 @@ jobs:
 
       - name: Configure & build ISO
         run: |
+          set -e
           sudo rm -rf build_work
           mkdir -p build_work
           cd build_work
@@ -40,21 +41,32 @@ jobs:
             --binary-images iso-hybrid \
             --debian-installer none \
             --apt-indices false \
-            --apt-source-archives false \
             --mirror-bootstrap "http://deb.debian.org/debian" \
             --mirror-chroot "http://deb.debian.org/debian" \
             --mirror-binary "http://deb.debian.org/debian" \
             --archive-areas "main contrib non-free non-free-firmware" \
             --bootappend-live "boot=live components quiet splash"
 
-          sudo mkdir -p config/package-lists config/includes.chroot/etc config/hooks/live config/apt
+          sudo mkdir -p \
+            config/package-lists \
+            config/includes.chroot/etc \
+            config/includes.chroot/etc/apt \
+            config/hooks/live \
+            config/apt
 
+          # Paksa sources.list yang valid untuk Debian Bookworm
           cat << 'EOF' | sudo tee config/apt/sources.list >/dev/null
           deb http://deb.debian.org/debian bookworm main contrib non-free non-free-firmware
           deb http://security.debian.org/debian-security bookworm-security main contrib non-free non-free-firmware
           deb http://deb.debian.org/debian bookworm-updates main contrib non-free non-free-firmware
           EOF
 
+          sudo cp config/apt/sources.list config/includes.chroot/etc/apt/sources.list
+
+          # Matikan sumber bookworm/updates lama jika live-build menuliskannya ulang
+          sudo find . -maxdepth 4 -name "sources.list*" -type f -exec sudo sed -i '/bookworm\/updates/d' {} + 2>/dev/null || true
+
+          # Paket desktop ringan XFCE untuk CyberNet OS
           cat << 'EOF' | sudo tee config/package-lists/cybernet.list.chroot >/dev/null
           xfce4
           lightdm
@@ -63,6 +75,7 @@ jobs:
           curl
           EOF
 
+          # Identitas & branding developer AKHMAD NATIP
           cat << 'EOF' | sudo tee config/includes.chroot/etc/os-release >/dev/null
           PRETTY_NAME="CyberNet Desktop OS v1.0 (Developer: AKHMAD NATIP)"
           NAME="CyberNet OS"
@@ -85,10 +98,17 @@ jobs:
           EOF
           sudo chmod +x config/hooks/live/0990-branding.chroot
 
-          sudo lb build
+          # Jalankan lb build; jika apt gagal karena file config lama dari lb_chroot_apt, bersihkan lalu ulangi sekali
+          if ! sudo lb build; then
+            echo "Membersihkan sisa bookworm/updates dari chroot/config lalu coba ulang..."
+            sudo find . -path '*apt*' -name 'sources.list*' -type f -exec sudo sed -i '/bookworm\/updates/d' {} + 2>/dev/null || true
+            sudo rm -rf chroot/var/lib/apt/lists/*
+            sudo lb build
+          fi
 
       - name: Upload ISO artifact
         uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: cybernet-os-v1.0-amd64
           path: build_work/*.iso
