@@ -71,6 +71,8 @@ jobs:
             --architectures amd64 \
             --binary-images iso-hybrid \
             --debian-installer none \
+            --updates false \
+            --security true \
             --archive-areas "main contrib non-free non-free-firmware" \
             --mirror-bootstrap "http://deb.debian.org/debian" \
             --mirror-chroot "http://deb.debian.org/debian" \
@@ -80,6 +82,29 @@ jobs:
             --apt-recommends false \
             --apt-indices false \
             --memtest none
+
+          # Paksa hapus sisa referensi bookworm/updates yang sering disuntik live-build
+          sudo sed -i 's|bookworm/updates|bookworm-security|g; s|/updates | /debian-security |g' config/bootstrap config/chroot config/binary 2>/dev/null || true
+          sudo lb clean --purge || true
+          sudo lb config \
+            --mode debian \
+            --distribution bookworm \
+            --architectures amd64 \
+            --binary-images iso-hybrid \
+            --debian-installer none \
+            --updates false \
+            --security true \
+            --archive-areas "main contrib non-free non-free-firmware" \
+            --mirror-bootstrap "http://deb.debian.org/debian" \
+            --mirror-chroot "http://deb.debian.org/debian" \
+            --mirror-chroot-security "http://security.debian.org/debian-security" \
+            --mirror-binary "http://deb.debian.org/debian" \
+            --mirror-binary-security "http://security.debian.org/debian-security" \
+            --apt-recommends false \
+            --apt-indices false \
+            --memtest none
+
+          sudo sed -i 's|bookworm/updates|bookworm-security|g' config/bootstrap config/chroot config/binary 2>/dev/null || true
 
           sudo lb build
 
