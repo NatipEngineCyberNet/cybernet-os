@@ -35,10 +35,12 @@ jobs:
           mkdir -p cybernet-build
           cd cybernet-build
 
-          # Bersihkan override APT lama jika ada di repo agar tidak memicu bookworm/updates
-          mkdir -p config/archives config/hooks/live config/includes.chroot/etc/cybernet
+          mkdir -p \
+            config/archives \
+            config/hooks/live \
+            config/includes.chroot/etc/cybernet \
+            config/package-lists
 
-          # Kunci identitas developer AKHMAD NATIP
           cat <<'EOF' > config/includes.chroot/etc/cybernet/developer.info
           OS_NAME=CyberNet OS
           DEVELOPER=AKHMAD NATIP
@@ -55,7 +57,6 @@ jobs:
           EOF
           chmod +x config/hooks/live/099-lock-developer.chroot
 
-          # Paket desktop ringan + XFCE agar build stabil di runner GitHub Actions
           cat <<'EOF' > config/package-lists/desktop.list.chroot
           xfce4
           lightdm
